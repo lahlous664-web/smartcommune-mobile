@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../utils/app_theme.dart';
 import '../providers/app_provider.dart';
 
 class AboutScreen extends StatelessWidget {
@@ -12,6 +14,7 @@ class AboutScreen extends StatelessWidget {
         final settings = app.settings;
 
         return Scaffold(
+          backgroundColor: AppTheme.background,
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -19,13 +22,13 @@ class AboutScreen extends StatelessWidget {
               children: [
                 const SizedBox(height: 30),
 
-                // App header
                 Container(
                   width: 80,
                   height: 80,
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppTheme.borderLight),
                   ),
                   padding: const EdgeInsets.all(8),
                   child: ClipRRect(
@@ -41,18 +44,18 @@ class AboutScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 Text(
                   'CityAccess',
-                  style: const TextStyle(
+                  style: GoogleFonts.cairo(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E408A),
+                    color: AppTheme.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Commune de Bni Tadjite',
-                  style: TextStyle(
+                  style: GoogleFonts.cairo(
                     fontSize: 16,
-                    color: Colors.blueGrey[600],
+                    color: AppTheme.textSecondary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -60,17 +63,15 @@ class AboutScreen extends StatelessWidget {
                 Text(
                   settings['commune_description'] ??
                       'Plateforme numérique officielle de la commune.',
-                  style: TextStyle(
+                  style: GoogleFonts.cairo(
                     fontSize: 14,
-                    color: Colors.blueGrey[500],
+                    color: AppTheme.textMuted,
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
 
-                // Info cards
                 _infoCard(
-                  context,
                   icon: Icons.location_on,
                   title: 'Adresse',
                   value: settings['address'] ??
@@ -79,7 +80,6 @@ class AboutScreen extends StatelessWidget {
                 const SizedBox(height: 12),
 
                 _infoCard(
-                  context,
                   icon: Icons.phone,
                   title: 'Téléphone',
                   value: settings['phone'] ?? '+212 661 23 45 67',
@@ -87,7 +87,6 @@ class AboutScreen extends StatelessWidget {
                 const SizedBox(height: 12),
 
                 _infoCard(
-                  context,
                   icon: Icons.email,
                   title: 'Email',
                   value: settings['email'] ?? 'contact@commune-bnitadjite.ma',
@@ -95,17 +94,18 @@ class AboutScreen extends StatelessWidget {
                 const SizedBox(height: 12),
 
                 _infoCard(
-                  context,
                   icon: Icons.access_time,
                   title: 'Horaires',
                   value: '${settings['hours_week'] ?? 'Lundi - Jeudi : 08h00 - 16h30'}\n${settings['hours_friday'] ?? 'Vendredi : 08h00 - 16h30'}',
                 ),
                 const SizedBox(height: 32),
 
-                // App version
                 Text(
                   'Version 1.0.0',
-                  style: TextStyle(fontSize: 12, color: Colors.blueGrey[400]),
+                  style: GoogleFonts.cairo(
+                    fontSize: 12,
+                    color: AppTheme.textMuted,
+                  ),
                 ),
                 const SizedBox(height: 30),
               ],
@@ -116,18 +116,13 @@ class AboutScreen extends StatelessWidget {
     );
   }
 
-  Widget _infoCard(
-    BuildContext context, {
+  Widget _infoCard({
     required IconData icon,
     required String title,
     required String value,
   }) {
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.blueGrey[100] ?? Colors.grey),
-      ),
+    return Container(
+      decoration: AppTheme.cardDecoration,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
@@ -135,10 +130,10 @@ class AboutScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E408A).withValues(alpha: 0.1),
+                color: AppTheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, color: const Color(0xFF1E408A), size: 24),
+              child: Icon(icon, color: AppTheme.primary, size: 24),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -147,19 +142,19 @@ class AboutScreen extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: TextStyle(
+                    style: GoogleFonts.cairo(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: Colors.blueGrey[500],
+                      color: AppTheme.textMuted,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     value,
-                    style: const TextStyle(
+                    style: GoogleFonts.cairo(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF0F172A),
+                      color: AppTheme.textPrimary,
                     ),
                   ),
                 ],
@@ -171,4 +166,3 @@ class AboutScreen extends StatelessWidget {
     );
   }
 }
-

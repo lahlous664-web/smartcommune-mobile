@@ -1,0 +1,4422 @@
+==================== android\app\src\main\AndroidManifest.xml ====================
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <application
+        android:label="CityAccess"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+    </queries>
+</manifest>
+
+==================== lib\main.dart ====================
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'utils/app_theme.dart';
+import 'providers/app_provider.dart';
+import 'screens/home_screen.dart';
+import 'screens/splash_screen.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SharedPreferences.getInstance();
+
+  // Lock orientation to portrait for consistent layout on all devices
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+  ]);
+
+  runApp(const SmartCommuneApp());
+}
+
+class SmartCommuneApp extends StatelessWidget {
+  const SmartCommuneApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AppProvider()),
+      ],
+      child: MaterialApp(
+        title: 'CityAccess - Commune de Bni Tadjite',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme(),
+        home: const SplashScreen(),
+        routes: {
+          '/splash': (_) => const SplashScreen(),
+          '/home': (_) => const HomeScreen(),
+        },
+        builder: (context, child) {
+          final clampedScale = MediaQuery.of(context).textScaler.scale(1.0).clamp(0.85, 1.15);
+          return MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(clampedScale),
+            ),
+            child: child!,
+          );
+        },
+      ),
+    );
+  }
+}
+
+==================== lib\models\actualite_model.dart ====================
+class ActualiteModel {
+  final int id;
+  final String reference;
+  final String title;
+  final String titleAr;
+  final String description;
+  final String descriptionAr;
+  final String? excerpt;
+  final String? image;
+  final String category;
+  final String categoryAr;
+  final DateTime? publishedAt;
+  final bool isPublished;
+  final String? author;
+  final int? authorId;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  ActualiteModel({
+    required this.id,
+    required this.reference,
+    required this.title,
+    required this.titleAr,
+    required this.description,
+    required this.descriptionAr,
+    this.excerpt,
+    this.image,
+    required this.category,
+    required this.categoryAr,
+    this.publishedAt,
+    required this.isPublished,
+    this.author,
+    this.authorId,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  factory ActualiteModel.fromJson(Map<String, dynamic> json) {
+    return ActualiteModel(
+      id: int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+      reference: json['reference']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      titleAr: json['title_ar']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      descriptionAr: json['description_ar']?.toString() ?? '',
+      excerpt: json['excerpt']?.toString(),
+      image: json['image']?.toString(),
+      category: json['category']?.toString() ?? '',
+      categoryAr: json['category_ar']?.toString() ?? '',
+      publishedAt: json['published_at'] != null
+          ? DateTime.tryParse(json['published_at']?.toString() ?? '')
+          : null,
+      isPublished: json['is_published'] == true ||
+          json['is_published'] == 1 ||
+          json['is_published']?.toString() == '1',
+      author: json['author']?.toString(),
+      authorId: int.tryParse(json['author_id']?.toString() ?? '0'),
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at']?.toString() ?? '')
+          : null,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at']?.toString() ?? '')
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'reference': reference,
+      'title': title,
+      'title_ar': titleAr,
+      'description': description,
+      'description_ar': descriptionAr,
+      'excerpt': excerpt,
+      'image': image,
+      'category': category,
+      'category_ar': categoryAr,
+      'published_at': publishedAt?.toIso8601String(),
+      'is_published': isPublished,
+      'author': author,
+      'author_id': authorId,
+      'created_at': createdAt?.toIso8601String(),
+      'updated_at': updatedAt?.toIso8601String(),
+    };
+  }
+
+  /// Nettoie les balises HTML d'une chaîne de texte
+  static String stripHtml(String? html) {
+    if (html == null || html.isEmpty) return '';
+    return html
+        .replaceAll(RegExp(r'<[^>]*>'), ' ')
+        .replaceAll(RegExp(r'&nbsp;'), ' ')
+        .replaceAll(RegExp(r'&amp;'), '&')
+        .replaceAll(RegExp(r'&lt;'), '<')
+        .replaceAll(RegExp(r'&gt;'), '>')
+        .replaceAll(RegExp(r'&quot;'), '"')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+}
+
+==================== lib\models\reclamation_model.dart ====================
+class ReclamationModel {
+  final int id;
+  final String reference;
+  final String citizenName;
+  final String citizenPhone;
+  final String? citizenEmail;
+  final String quartier;
+  final String categorie;
+  final String objet;
+  final String description;
+  final String? attachment;
+  final String status;
+  final String priority;
+  final DateTime? submittedAt;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  ReclamationModel({
+    required this.id,
+    required this.reference,
+    required this.citizenName,
+    required this.citizenPhone,
+    this.citizenEmail,
+    required this.quartier,
+    required this.categorie,
+    required this.objet,
+    required this.description,
+    this.attachment,
+    required this.status,
+    required this.priority,
+    this.submittedAt,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  factory ReclamationModel.fromJson(Map<String, dynamic> json) {
+    return ReclamationModel(
+      id: int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+      reference: json['reference']?.toString() ?? '',
+      citizenName: json['citizen_name']?.toString() ?? '',
+      citizenPhone: json['citizen_phone']?.toString() ?? '',
+      citizenEmail: json['citizen_email']?.toString(),
+      quartier: json['quartier']?.toString() ?? '',
+      categorie: json['categorie']?.toString() ?? '',
+      objet: json['objet']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      attachment: json['attachment']?.toString(),
+      status: json['status']?.toString() ?? 'en_attente',
+      priority: json['priority']?.toString() ?? 'normale',
+      submittedAt: json['submitted_at'] != null
+          ? DateTime.tryParse(json['submitted_at']?.toString() ?? '')
+          : null,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at']?.toString() ?? '')
+          : null,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at']?.toString() ?? '')
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'reference': reference,
+      'citizen_name': citizenName,
+      'citizen_phone': citizenPhone,
+      'citizen_email': citizenEmail,
+      'quartier': quartier,
+      'categorie': categorie,
+      'objet': objet,
+      'description': description,
+      'attachment': attachment,
+      'status': status,
+      'priority': priority,
+      'submitted_at': submittedAt?.toIso8601String(),
+      'created_at': createdAt?.toIso8601String(),
+      'updated_at': updatedAt?.toIso8601String(),
+    };
+  }
+}
+
+==================== lib\models\service_model.dart ====================
+class ServiceModel {
+  final int id;
+  final String title;
+  final String titleAr;
+  final String description;
+  final String descriptionAr;
+  final String icon;
+  final String? delay;
+  final String? delayAr;
+  final String linkType;
+  final bool isActive;
+
+  ServiceModel({
+    required this.id,
+    required this.title,
+    required this.titleAr,
+    required this.description,
+    required this.descriptionAr,
+    required this.icon,
+    this.delay,
+    this.delayAr,
+    required this.linkType,
+    required this.isActive,
+  });
+
+  factory ServiceModel.fromJson(Map<String, dynamic> json) {
+    return ServiceModel(
+      id: int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+      title: json['title']?.toString() ?? '',
+      titleAr: json['title_ar']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      descriptionAr: json['description_ar']?.toString() ?? '',
+      icon: json['icon']?.toString() ?? 'fas fa-concierge-bell',
+      delay: json['delay']?.toString(),
+      delayAr: json['delay_ar']?.toString(),
+      linkType: json['link_type']?.toString() ?? 'contact',
+      isActive: json['is_active'] == true ||
+          json['is_active'] == 1 ||
+          json['is_active']?.toString() == '1',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'title': title,
+      'title_ar': titleAr,
+      'description': description,
+      'description_ar': descriptionAr,
+      'icon': icon,
+      'delay': delay,
+      'delay_ar': delayAr,
+      'link_type': linkType,
+      'is_active': isActive,
+    };
+  }
+}
+
+==================== lib\providers\app_provider.dart ====================
+import 'package:flutter/foundation.dart';
+import '../services/api_service.dart';
+import '../models/service_model.dart';
+import '../models/actualite_model.dart';
+import '../models/reclamation_model.dart';
+
+class AppProvider extends ChangeNotifier {
+  final ApiService _api = ApiService();
+
+  List<ServiceModel> _services = [];
+  List<ActualiteModel> _actualites = [];
+  List<ReclamationModel> _reclamations = [];
+  Map<String, dynamic> _settings = {};
+
+  bool _isLoadingServices = false;
+  bool _isLoadingActualites = false;
+  bool _isLoadingReclamations = false;
+  bool _isLoadingSettings = false;
+
+  String? _error;
+
+  List<ServiceModel> get services => _services;
+  List<ActualiteModel> get actualites => _actualites;
+  List<ReclamationModel> get reclamations => _reclamations;
+  Map<String, dynamic> get settings => _settings;
+
+  bool get isLoadingServices => _isLoadingServices;
+  bool get isLoadingActualites => _isLoadingActualites;
+  bool get isLoadingReclamations => _isLoadingReclamations;
+  bool get isLoadingSettings => _isLoadingSettings;
+
+  String? get error => _error;
+
+  Future<void> loadServices({bool force = false}) async {
+    if (!force && (_isLoadingServices || _services.isNotEmpty)) return;
+    _isLoadingServices = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      _services = await _api.getServices();
+    } catch (e) {
+      _error = e.toString();
+    }
+
+    _isLoadingServices = false;
+    notifyListeners();
+  }
+
+  Future<void> loadActualites({int page = 1, int perPage = 15, bool force = false}) async {
+    if (!force && (_isLoadingActualites || _actualites.isNotEmpty)) return;
+    _isLoadingActualites = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final result = await _api.getActualites(page: page, perPage: perPage);
+      if (result['success'] == true) {
+        final parsed = _api.parseActualites(result['data']);
+        if (page == 1) {
+          _actualites = parsed;
+        } else {
+          _actualites.addAll(parsed);
+        }
+      } else {
+        _error = result['message'] ?? 'Erreur chargement actualités';
+      }
+    } catch (e) {
+      _error = e.toString();
+    }
+
+    _isLoadingActualites = false;
+    notifyListeners();
+  }
+
+  Future<void> loadReclamations() async {
+    _isLoadingReclamations = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final result = await _api.getReclamations();
+      if (result['success'] == true) {
+        _reclamations = _api.parseReclamations(result['data']);
+      } else {
+        _error = result['message'] ?? 'Erreur chargement réclamations';
+      }
+    } catch (e) {
+      _error = e.toString();
+    }
+
+    _isLoadingReclamations = false;
+    notifyListeners();
+  }
+
+  Future<void> loadSettings() async {
+    _isLoadingSettings = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final result = await _api.getSettings();
+      if (result['success'] == true) {
+        _settings = Map<String, dynamic>.from(result['data'] ?? {});
+      } else {
+        _error = result['message'] ?? 'Erreur chargement paramètres';
+      }
+    } catch (e) {
+      _error = e.toString();
+    }
+
+    _isLoadingSettings = false;
+    notifyListeners();
+  }
+
+  String? getSetting(String key) {
+    return _settings[key]?.toString();
+  }
+
+  void clearError() {
+    _error = null;
+    notifyListeners();
+  }
+}
+
+==================== lib\screens\about_screen.dart ====================
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../utils/app_theme.dart';
+import '../providers/app_provider.dart';
+
+class AboutScreen extends StatelessWidget {
+  const AboutScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AppProvider>(
+      builder: (context, app, _) {
+        final settings = app.settings;
+
+        return Scaffold(
+          backgroundColor: AppTheme.background,
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const SizedBox(height: 30),
+
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppTheme.borderLight),
+                  ),
+                  padding: const EdgeInsets.all(8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.asset(
+                      'assets/images/city_access_logo.jpg',
+                      height: 80,
+                      width: 80,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'CityAccess',
+                  style: GoogleFonts.cairo(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Commune de Bni Tadjite',
+                  style: GoogleFonts.cairo(
+                    fontSize: 16,
+                    color: AppTheme.textSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  settings['commune_description'] ??
+                      'Plateforme numérique officielle de la commune.',
+                  style: GoogleFonts.cairo(
+                    fontSize: 14,
+                    color: AppTheme.textMuted,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 32),
+
+                _infoCard(
+                  icon: Icons.location_on,
+                  title: 'Adresse',
+                  value: settings['address'] ??
+                      'Commune de Bni Tadjite\nProvince de Figuig, Oriental\nMaroc',
+                ),
+                const SizedBox(height: 12),
+
+                _infoCard(
+                  icon: Icons.phone,
+                  title: 'Téléphone',
+                  value: settings['phone'] ?? '+212 661 23 45 67',
+                ),
+                const SizedBox(height: 12),
+
+                _infoCard(
+                  icon: Icons.email,
+                  title: 'Email',
+                  value: settings['email'] ?? 'contact@commune-bnitadjite.ma',
+                ),
+                const SizedBox(height: 12),
+
+                _infoCard(
+                  icon: Icons.access_time,
+                  title: 'Horaires',
+                  value: '${settings['hours_week'] ?? 'Lundi - Jeudi : 08h00 - 16h30'}\n${settings['hours_friday'] ?? 'Vendredi : 08h00 - 16h30'}',
+                ),
+                const SizedBox(height: 32),
+
+                Text(
+                  'Version 1.0.0',
+                  style: GoogleFonts.cairo(
+                    fontSize: 12,
+                    color: AppTheme.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 30),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _infoCard({
+    required IconData icon,
+    required String title,
+    required String value,
+  }) {
+    return Container(
+      decoration: AppTheme.cardDecoration,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppTheme.primary.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: AppTheme.primary, size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.cairo(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    value,
+                    style: GoogleFonts.cairo(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+==================== lib\screens\actualites_screen.dart ====================
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../utils/app_theme.dart';
+import '../utils/commune_header.dart';
+import '../providers/app_provider.dart';
+import '../models/actualite_model.dart';
+
+class ActualitesScreen extends StatefulWidget {
+  const ActualitesScreen({super.key});
+
+  @override
+  State<ActualitesScreen> createState() => _ActualitesScreenState();
+}
+
+class _ActualitesScreenState extends State<ActualitesScreen> {
+  String _searchQuery = '';
+  String? _selectedCategory;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AppProvider>().loadActualites();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppProvider>();
+
+    var filtered = app.actualites.where((a) {
+      final title = a.title.toLowerCase();
+      final desc = a.description.toLowerCase();
+      final cat = a.category.toLowerCase();
+      return title.contains(_searchQuery.toLowerCase()) ||
+          desc.contains(_searchQuery.toLowerCase()) ||
+          cat.contains(_searchQuery.toLowerCase());
+    }).toList();
+
+    final selectedCategory = _selectedCategory;
+    if (selectedCategory != null && selectedCategory.isNotEmpty) {
+      filtered = filtered.where((a) {
+        return a.category.toLowerCase() ==
+            selectedCategory.toLowerCase();
+      }).toList();
+    }
+
+    final categories = <String>{};
+    for (final a in app.actualites) {
+      categories.add(a.category);
+    }
+
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      body: Column(
+        children: [
+          CommuneHeader(
+            title: 'Actualités',
+            subtitle: 'Restez informé des actualités de votre commune',
+          ),
+
+          const SizedBox(height: 16),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _buildSearchBar(),
+          ),
+
+          const SizedBox(height: 12),
+
+          SizedBox(
+            height: 44,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: categories.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 16, right: 8),
+                    child: FilterChip(
+                      label: Text(
+                        'Tous',
+                        style: GoogleFonts.cairo(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _selectedCategory == null
+                              ? AppTheme.primary
+                              : AppTheme.textSecondary,
+                        ),
+                      ),
+                      selected: _selectedCategory == null,
+                      onSelected: (val) =>
+                          setState(() => _selectedCategory = null),
+                      backgroundColor: Colors.white,
+                      checkmarkColor: AppTheme.primary,
+                      selectedColor: serviceTint(AppTheme.primary),
+                      side: BorderSide(
+                        color: _selectedCategory == null
+                            ? AppTheme.primary
+                            : AppTheme.borderLight,
+                      ),
+                    ),
+                  );
+                }
+                final cat = categories.elementAt(index - 1);
+                final isSelected = _selectedCategory == cat;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    label: Text(
+                      cat,
+                      style: GoogleFonts.cairo(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isSelected
+                            ? _getCategoryColor(cat)
+                            : AppTheme.textSecondary,
+                      ),
+                    ),
+                    selected: isSelected,
+                    onSelected: (val) =>
+                        setState(() => _selectedCategory = val ? cat : null),
+                    backgroundColor: Colors.white,
+                    checkmarkColor: _getCategoryColor(cat),
+                    selectedColor: serviceTint(_getCategoryColor(cat)),
+                    side: BorderSide(
+                      color: isSelected ? _getCategoryColor(cat) : AppTheme.borderLight,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          Expanded(
+            child: Consumer<AppProvider>(
+              builder: (context, app, _) {
+                if (app.isLoadingActualites && app.actualites.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (filtered.isEmpty) {
+                  final hasError =
+                      app.error != null && app.actualites.isEmpty;
+                  return _buildEmptyState(
+                    icon: hasError
+                        ? Icons.error_outline
+                        : Icons.article_outlined,
+                    title: hasError
+                        ? 'Erreur de chargement'
+                        : 'Aucune actualité trouvée',
+                    subtitle: hasError
+                        ? app.error
+                        : 'Aucune actualité ne correspond à votre recherche',
+                    onRetry:
+                        hasError ? () => app.loadActualites(force: true) : null,
+                  );
+                }
+
+                return RefreshIndicator(
+                  onRefresh: () => app.loadActualites(force: true),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    physics: const ClampingScrollPhysics(),
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      final act = filtered[index];
+                      return _buildActualiteCard(context, act);
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderLight),
+        boxShadow: [AppTheme.cardShadow],
+      ),
+      child: TextField(
+        onChanged: (val) => setState(() => _searchQuery = val),
+        style: GoogleFonts.cairo(fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'Rechercher une actualité...',
+          hintStyle: GoogleFonts.cairo(
+            fontSize: 14,
+            color: AppTheme.textMuted,
+          ),
+          prefixIcon: const Icon(Icons.search, color: AppTheme.primary),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear, color: AppTheme.textMuted),
+                  onPressed: () => setState(() => _searchQuery = ''),
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 16),
+        ),
+      ),
+    );
+  }
+
+  Color _getCategoryColor(String cat) {
+    switch (cat) {
+      case 'État Civil':
+        return AppTheme.primary;
+      case 'Urbanisme':
+        return const Color(0xFFF97316);
+      case 'Social':
+        return const Color(0xFFEC4899);
+      case 'Voirie':
+        return const Color(0xFFFBBF24);
+      case 'Environnement':
+        return AppTheme.secondary;
+      case 'Énergie':
+        return const Color(0xFF6366F1);
+      case 'Eau':
+        return const Color(0xFF06B6D4);
+      case 'Sécurité':
+        return const Color(0xFFEF4444);
+      default:
+        return AppTheme.primary;
+    }
+  }
+
+  Widget _buildActualiteCard(BuildContext context, ActualiteModel act) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderLight),
+        boxShadow: [AppTheme.cardShadow],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Rounded top image
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            child: CachedNetworkImage(
+              imageUrl: act.image?.isNotEmpty == true ? act.image! : '',
+              height: 180,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              memCacheWidth: 800,
+              fadeInDuration: const Duration(milliseconds: 150),
+              errorWidget: (context, error, stackTrace) => Container(
+                height: 180,
+                width: double.infinity,
+                color: AppTheme.borderLight,
+                child: const Icon(
+                  Icons.newspaper,
+                  color: AppTheme.textMuted,
+                  size: 48,
+                ),
+              ),
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: serviceTint(AppTheme.primary),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: serviceBorder(AppTheme.primary)),
+                      ),
+                      child: Text(
+                        act.category,
+                        style: GoogleFonts.cairo(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.primary,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      formatDateDDMMYYYY(act.publishedAt),
+                      style: GoogleFonts.cairo(
+                        fontSize: 12,
+                        color: AppTheme.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  act.title,
+                  style: GoogleFonts.cairo(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  ActualiteModel.stripHtml(act.description),
+                  style: GoogleFonts.cairo(
+                    fontSize: 14,
+                    color: AppTheme.textSecondary,
+                    height: 1.5,
+                  ),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () {},
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.primary,
+                      padding: EdgeInsets.zero,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Lire la suite',
+                          style: GoogleFonts.cairo(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.arrow_forward_ios,
+                          size: 14,
+                          color: AppTheme.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    VoidCallback? onRetry,
+  }) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: AppTheme.borderLight,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Icon(icon, size: 56, color: AppTheme.textMuted),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            title,
+            style: GoogleFonts.cairo(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textPrimary,
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Text(
+                subtitle,
+                style: GoogleFonts.cairo(
+                  fontSize: 14,
+                  color: AppTheme.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
+          if (onRetry != null) ...[
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: onRetry,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              ),
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text(
+                'Réessayer',
+                style: GoogleFonts.cairo(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+==================== lib\screens\contact_screen.dart ====================
+import 'package:flutter/material.dart';
+import '../services/api_service.dart';
+import '../utils/app_theme.dart';
+import '../utils/commune_header.dart';
+
+class ContactScreen extends StatefulWidget {
+  const ContactScreen({super.key});
+
+  @override
+  State<ContactScreen> createState() => _ContactScreenState();
+}
+
+class _ContactScreenState extends State<ContactScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _messageController = TextEditingController();
+  String? _selectedSubject;
+  bool _isSubmitting = false;
+
+  final List<String> _subjects = [
+    'Renseignement général',
+    'Réclamation',
+    'Plainte',
+    'Autre',
+  ];
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _phoneController.dispose();
+    _messageController.dispose();
+    super.dispose();
+  }
+
+  void _showSnackBar(String message, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: color,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      final result = await ApiService().submitContact(
+        name: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        phone: _phoneController.text.trim().isEmpty
+            ? null
+            : _phoneController.text.trim(),
+        subject: _selectedSubject ?? _subjects[0],
+        message: _messageController.text.trim(),
+      );
+
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+
+      if (result['success'] == true) {
+        _showSnackBar('Message envoyé avec succès !', AppTheme.secondary);
+        _formKey.currentState?.reset();
+        _nameController.clear();
+        _emailController.clear();
+        _phoneController.clear();
+        _messageController.clear();
+        setState(() => _selectedSubject = null);
+      } else {
+        _showSnackBar(
+          result['message']?.toString() ?? 'Erreur lors de l\'envoi',
+          AppTheme.error,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      _showSnackBar('Erreur lors de l\'envoi: $e', AppTheme.error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      body: Column(
+        children: [
+          CommuneHeader(
+            title: 'Envoyez-nous un message',
+            subtitle: 'Nous vous répondrons dans les plus brefs délais',
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 16),
+
+                  Container(
+                    decoration: AppTheme.cardDecoration,
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Vos informations',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+
+                            TextFormField(
+                              controller: _nameController,
+                              decoration: InputDecoration(
+                                labelText: 'Nom complet *',
+                                prefixIcon: const Icon(
+                                    Icons.person_outline,
+                                    color: Color(0xFF1E408A)),
+                                filled: true,
+                                fillColor: Colors.white,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFFE2E8F0)),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFFE2E8F0)),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFF1E408A), width: 1.8),
+                                ),
+                              ),
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Nom requis' : null,
+                            ),
+                            const SizedBox(height: 12),
+
+                            TextFormField(
+                              controller: _emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              decoration: InputDecoration(
+                                labelText: 'Email *',
+                                prefixIcon: const Icon(
+                                    Icons.email_outlined,
+                                    color: Color(0xFF1E408A)),
+                                filled: true,
+                                fillColor: Colors.white,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFFE2E8F0)),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFFE2E8F0)),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFF1E408A), width: 1.8),
+                                ),
+                              ),
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Email requis' : null,
+                            ),
+                            const SizedBox(height: 12),
+
+                            TextFormField(
+                              controller: _phoneController,
+                              keyboardType: TextInputType.phone,
+                              decoration: InputDecoration(
+                                labelText: 'Téléphone',
+                                prefixIcon: const Icon(
+                                    Icons.phone_outlined,
+                                    color: Color(0xFF1E408A)),
+                                filled: true,
+                                fillColor: Colors.white,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFFE2E8F0)),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFFE2E8F0)),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFF1E408A), width: 1.8),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+
+                            const Text(
+                              'Détails du message',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+
+                            DropdownButtonFormField<String>(
+                              value: _selectedSubject,
+                              decoration: InputDecoration(
+                                labelText: 'Sujet *',
+                                prefixIcon: const Icon(
+                                    Icons.topic_outlined,
+                                    color: Color(0xFF1E408A)),
+                                filled: true,
+                                fillColor: Colors.white,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFFE2E8F0)),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFFE2E8F0)),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFF1E408A), width: 1.8),
+                                ),
+                              ),
+                              items: _subjects
+                                  .map((s) => DropdownMenuItem(
+                                      value: s,
+                                      child: Text(s,
+                                          style: const TextStyle(
+                                              color: Color(0xFF0F172A)))))
+                                  .toList(),
+                              onChanged: (v) =>
+                                  setState(() => _selectedSubject = v),
+                              validator: (v) => v == null ? 'Sujet requis' : null,
+                            ),
+                            const SizedBox(height: 12),
+
+                            TextFormField(
+                              controller: _messageController,
+                              maxLines: 5,
+                              decoration: InputDecoration(
+                                labelText: 'Message *',
+                                prefixIcon: const Icon(
+                                    Icons.message_outlined,
+                                    color: Color(0xFF1E408A)),
+                                filled: true,
+                                fillColor: Colors.white,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFFE2E8F0)),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFFE2E8F0)),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFF1E408A), width: 1.8),
+                                ),
+                              ),
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Message requis' : null,
+                            ),
+                            const SizedBox(height: 24),
+
+                            SizedBox(
+                              width: double.infinity,
+                              height: 54,
+                              child: ElevatedButton(
+                                onPressed: _isSubmitting ? null : _submit,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppTheme.primary,
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: _isSubmitting
+                                    ? const SizedBox(
+                                        height: 20,
+                                        width: 20,
+                                        child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white))
+                                    : const Text(
+                                        'Envoyer le message',
+                                        style: TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold),
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+==================== lib\screens\home_screen.dart ====================
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../utils/app_theme.dart';
+import '../utils/commune_header.dart';
+import '../utils/service_helper.dart';
+import '../providers/app_provider.dart';
+import '../models/service_model.dart';
+import '../models/actualite_model.dart';
+import '../screens/services_screen.dart';
+import '../screens/actualites_screen.dart';
+import '../screens/contact_screen.dart';
+import '../screens/reclamation_screen.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int _selectedIndex = 0;
+
+  late final List<Widget> _screens;
+
+  @override
+  void initState() {
+    super.initState();
+    _screens = [
+      const DashboardScreen(
+        onReclamation: 2,
+        onContact: 3,
+        onServices: 1,
+        onActualites: 4,
+      ),
+      const ServicesScreen(),
+      const ReclamationScreen(),
+      const ContactScreen(),
+      const ActualitesScreen(),
+    ];
+  }
+
+  void _onTabSelected(int index) {
+    setState(() => _selectedIndex = index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: AppTheme.background,
+        body: IndexedStack(
+          index: _selectedIndex,
+          children: _screens,
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppTheme.borderLight)),
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(0)),
+              child: NavigationBarTheme(
+                data: NavigationBarThemeData(
+                  labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                    return GoogleFonts.cairo(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    );
+                  }),
+                ),
+                child: NavigationBar(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: _onTabSelected,
+                  backgroundColor: Colors.white,
+                  surfaceTintColor: Colors.transparent,
+                  indicatorColor: Colors.transparent,
+                  labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                  height: 64,
+                  elevation: 0,
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.home_outlined, size: 22),
+                      selectedIcon: Icon(Icons.home, size: 22),
+                      label: 'Accueil',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.build_circle_outlined, size: 22),
+                      selectedIcon: Icon(Icons.build_circle, size: 22),
+                      label: 'Services',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.flag_outlined, size: 22),
+                      selectedIcon: Icon(Icons.flag, size: 22),
+                      label: 'Réclamations',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.contact_page_outlined, size: 22),
+                      selectedIcon: Icon(Icons.contact_page, size: 22),
+                      label: 'Contact',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.newspaper_outlined, size: 22),
+                      selectedIcon: Icon(Icons.newspaper, size: 22),
+                      label: 'Actualités',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class DashboardScreen extends StatefulWidget {
+  final int onReclamation;
+  final int onContact;
+  final int onServices;
+  final int onActualites;
+
+  const DashboardScreen({
+    super.key,
+    required this.onReclamation,
+    required this.onContact,
+    required this.onServices,
+    required this.onActualites,
+  });
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AppProvider>().loadServices();
+        context.read<AppProvider>().loadActualites();
+      }
+    });
+  }
+
+  String _dayNameFr(int weekday) {
+    switch (weekday) {
+      case DateTime.monday:
+        return 'Lun';
+      case DateTime.tuesday:
+        return 'Mar';
+      case DateTime.wednesday:
+        return 'Mer';
+      case DateTime.thursday:
+        return 'Jeu';
+      case DateTime.friday:
+        return 'Ven';
+      case DateTime.saturday:
+        return 'Sam';
+      case DateTime.sunday:
+        return 'Dim';
+      default:
+        return '';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final dayName = _dayNameFr(now.weekday);
+    final dateStr =
+        '${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}';
+    final dateText = '$dayName • $dateStr';
+
+    return Consumer<AppProvider>(
+      builder: (context, app, _) {
+        return Column(
+          children: [
+            CommuneHeader(
+              title: 'Accueil',
+              subtitle: 'Bienvenue sur le portail citoyen de Bni Tadjite',
+              dateText: dateText,
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () async {
+                  await app.loadServices(force: true);
+                  await app.loadActualites(force: true);
+                },
+                child: SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 16),
+
+                      // Services Municipaux Grid
+                      _buildSectionTitle(
+                        context,
+                        'Services Municipaux',
+                        onPressed: () {
+                          final homeState =
+                              context.findAncestorStateOfType<_HomeScreenState>();
+                          if (homeState != null) {
+                            homeState._onTabSelected(widget.onServices);
+                          }
+                        },
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      if (app.isLoadingServices && app.services.isEmpty)
+                        const Center(child: CircularProgressIndicator())
+                      else if (app.services.isEmpty)
+                        _buildEmptyState(
+                          icon: Icons.handyman_outlined,
+                          title: app.error != null
+                              ? 'Erreur: ${app.error}'
+                              : 'Aucun service disponible',
+                          onRetry: app.error != null
+                              ? () => context
+                                  .read<AppProvider>()
+                                  .loadServices(force: true)
+                              : null,
+                        )
+                      else
+                        GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisExtent: 176,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                          ),
+                          itemCount:
+                              app.services.length > 6 ? 6 : app.services.length,
+                          itemBuilder: (context, index) {
+                            final service = app.services[index];
+                            return _buildServiceCard(context, service);
+                          },
+                        ),
+
+                      const SizedBox(height: 28),
+
+                      // Dernières Actualités Horizontal List
+                      _buildSectionTitle(
+                        context,
+                        'Dernières Actualités',
+                        onPressed: () {
+                          final homeState =
+                              context.findAncestorStateOfType<_HomeScreenState>();
+                          if (homeState != null) {
+                            homeState._onTabSelected(widget.onActualites);
+                          }
+                        },
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      if (app.isLoadingActualites && app.actualites.isEmpty)
+                        const SizedBox.shrink()
+                      else if (app.actualites.isEmpty)
+                        _buildEmptyState(
+                          icon: Icons.article_outlined,
+                          title: app.error != null
+                              ? 'Erreur: ${app.error}'
+                              : 'Aucune actualité disponible',
+                          onRetry: () => context
+                              .read<AppProvider>()
+                              .loadActualites(force: true),
+                        )
+                      else
+                        SizedBox(
+                          height: 264,
+                          child: ListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            itemCount:
+                                app.actualites.length > 3 ? 3 : app.actualites.length,
+                            itemBuilder: (context, index) {
+                              final act = app.actualites[index];
+                              return _buildActualiteCard(context, act);
+                            },
+                          ),
+                        ),
+
+                      const SizedBox(height: 28),
+
+                      // Actions Rapides
+                      _buildSectionTitle(
+                        context,
+                        'Actions Rapides',
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _buildActionCard(
+                                context,
+                                label: 'Déposer une Réclamation',
+                                icon: Icons.flag_outlined,
+                                tintColor: const Color(0xFFFBCFE8),
+                                borderColor: const Color(0xFFF472B6),
+                                iconColor: const Color(0xFFEC4899),
+                                onTap: () {
+                                  final homeState =
+                                      context
+                                          .findAncestorStateOfType<
+                                              _HomeScreenState>();
+                                  if (homeState != null) {
+                                    homeState
+                                        ._onTabSelected(widget.onReclamation);
+                                  }
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildActionCard(
+                                context,
+                                label: 'Nous Contacter',
+                                icon: Icons.email_outlined,
+                                tintColor: const Color(0xFFD1FAE5),
+                                borderColor: const Color(0xFFA7F3D0),
+                                iconColor: AppTheme.secondary,
+                                onTap: () {
+                                  final homeState =
+                                      context
+                                          .findAncestorStateOfType<
+                                              _HomeScreenState>();
+                                  if (homeState != null) {
+                                    homeState._onTabSelected(widget.onContact);
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // =========================================================================
+  // Section title
+  // =========================================================================
+  Widget _buildSectionTitle(BuildContext context, String title,
+      {VoidCallback? onPressed}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          title,
+          style: GoogleFonts.cairo(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: AppTheme.textPrimary,
+          ),
+        ),
+        if (onPressed != null)
+          TextButton(
+            onPressed: onPressed,
+            child: Text(
+              'Voir tous',
+              style: GoogleFonts.cairo(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.primary,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  // =========================================================================
+  // Service card (pastel tinted)
+  // =========================================================================
+  Widget _buildServiceCard(BuildContext context, ServiceModel service) {
+    final color = ServiceHelper.getServiceColor(service);
+    final icon = ServiceHelper.getServiceIcon(service);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: serviceBorder(color)),
+        boxShadow: [AppTheme.cardShadow],
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () {},
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Solid colored icon badge
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: Colors.white, size: 24),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                service.title,
+                style: GoogleFonts.cairo(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.textPrimary,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: serviceTint(color),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: serviceBorder(color)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.access_time, size: 10, color: color),
+                    const SizedBox(width: 5),
+                    Text(
+                      service.delay ?? '',
+                      style: GoogleFonts.cairo(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
+                        color: color,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // =========================================================================
+  // Actualité card (horizontal list)
+  // =========================================================================
+  Widget _buildActualiteCard(BuildContext context, ActualiteModel act) {
+    return Container(
+      width: 210,
+      margin: const EdgeInsets.only(right: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderLight),
+        boxShadow: [AppTheme.cardShadow],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Rounded top image
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            child: CachedNetworkImage(
+              imageUrl: act.image?.isNotEmpty == true ? act.image! : '',
+              height: 112,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              memCacheWidth: 400,
+              fadeInDuration: const Duration(milliseconds: 150),
+              errorWidget: (context, error, stackTrace) => Container(
+                height: 112,
+                width: double.infinity,
+                color: AppTheme.borderLight,
+                child: const Icon(
+                  Icons.newspaper,
+                  color: AppTheme.textMuted,
+                  size: 40,
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: serviceTint(AppTheme.primary),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: serviceBorder(AppTheme.primary)),
+                      ),
+                      child: Text(
+                        act.category,
+                        style: GoogleFonts.cairo(
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.primary,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      formatDateDDMMYYYY(act.publishedAt),
+                      style: GoogleFonts.cairo(
+                        fontSize: 10,
+                        color: AppTheme.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  act.title,
+                  style: GoogleFonts.cairo(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.textPrimary,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  ActualiteModel.stripHtml(act.description),
+                  style: GoogleFonts.cairo(
+                    fontSize: 11.5,
+                    color: AppTheme.textSecondary,
+                    height: 1.3,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // =========================================================================
+  // Action card (Actions Rapides)
+  // =========================================================================
+  Widget _buildActionCard(
+    BuildContext context, {
+    required String label,
+    required IconData icon,
+    required Color tintColor,
+    required Color borderColor,
+    required Color iconColor,
+    required VoidCallback onTap,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: tintColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: iconColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: iconColor, size: 28),
+                ),
+                const SizedBox(height: 14),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: GoogleFonts.cairo(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textPrimary,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // =========================================================================
+  // Empty state
+  // =========================================================================
+  Widget _buildEmptyState({
+    required IconData icon,
+    required String title,
+    VoidCallback? onRetry,
+  }) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppTheme.borderLight,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Icon(icon, size: 48, color: AppTheme.textMuted),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            style: GoogleFonts.cairo(
+              fontSize: 14,
+              color: AppTheme.textSecondary,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(
+                'Réessayer',
+                style: GoogleFonts.cairo(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.primary,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+==================== lib\screens\reclamation_screen.dart ====================
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'dart:io';
+import 'package:google_fonts/google_fonts.dart';
+import '../services/api_service.dart';
+import '../utils/app_theme.dart';
+import '../utils/commune_header.dart';
+
+class ReclamationScreen extends StatefulWidget {
+  const ReclamationScreen({super.key});
+
+  @override
+  State<ReclamationScreen> createState() => _ReclamationScreenState();
+}
+
+class _ReclamationScreenState extends State<ReclamationScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _quartierController = TextEditingController();
+  final _objetController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  File? _attachment;
+  String? _attachmentName;
+  bool _isSubmitting = false;
+
+  final List<String> _categories = [
+    'Voirie & Routes',
+    'Éclairage public',
+    'Eau & Assainissement',
+    'Environnement & Propreté',
+    'Sécurité',
+    'Bruit',
+    'Autre',
+  ];
+
+  String? _selectedCategorie;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
+    _quartierController.dispose();
+    _objetController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: Text(
+          'Choisir une source',
+          style: GoogleFonts.cairo(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt, color: AppTheme.primary),
+              title: Text(
+                'Appareil photo',
+                style: GoogleFonts.cairo(fontSize: 14),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickFromSource(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library, color: AppTheme.primary),
+              title: Text(
+                'Galerie',
+                style: GoogleFonts.cairo(fontSize: 14),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickFromSource(ImageSource.gallery);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickFromSource(ImageSource source) async {
+    final picker = ImagePicker();
+    try {
+      final file = await picker.pickImage(source: source, imageQuality: 70);
+      if (!mounted || file == null) return;
+      setState(() {
+        _attachment = File(file.path);
+        _attachmentName = file.path.split('/').last;
+      });
+    } catch (e) {
+      if (mounted) {
+        _showSnackBar('Impossible de sélectionner l\'image: $e', AppTheme.error);
+      }
+    }
+  }
+
+  void _showSnackBar(String message, Color color) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: GoogleFonts.cairo(fontSize: 13)),
+        backgroundColor: color,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
+  void _clearForm() {
+    _formKey.currentState?.reset();
+    _nameController.clear();
+    _phoneController.clear();
+    _emailController.clear();
+    _quartierController.clear();
+    _objetController.clear();
+    _descriptionController.clear();
+    setState(() {
+      _selectedCategorie = null;
+      _attachment = null;
+      _attachmentName = null;
+    });
+  }
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      final result = await ApiService().submitReclamation(
+        citizenName: _nameController.text.trim(),
+        citizenPhone: _phoneController.text.trim(),
+        citizenEmail: _emailController.text.trim().isEmpty
+            ? null
+            : _emailController.text.trim(),
+        quartier: _quartierController.text.trim(),
+        categorie: _selectedCategorie ?? '',
+        objet: _objetController.text.trim(),
+        description: _descriptionController.text.trim(),
+        attachment: _attachment,
+      );
+
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+
+      if (result['success'] == true) {
+        _showSnackBar('Réclamation soumise avec succès !', AppTheme.secondary);
+        _clearForm();
+      } else {
+        _showSnackBar(
+          result['message']?.toString() ?? 'Erreur lors de l\'envoi',
+          AppTheme.error,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      _showSnackBar('Erreur lors de l\'envoi: $e', AppTheme.error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      body: Column(
+        children: [
+          // Curved edge-to-edge header
+          CommuneHeader(
+            title: 'Nouvelle Réclamation',
+            subtitle: 'Signaler un incident • CityAccess',
+          ),
+
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Déposer une Réclamation',
+                    style: GoogleFonts.cairo(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Remplissez ce formulaire pour alerter les services communaux',
+                    style: GoogleFonts.cairo(
+                      fontSize: 14,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Form card
+                  Container(
+                    decoration: AppTheme.cardDecoration,
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Name
+                            _buildOutlinedField(
+                              controller: _nameController,
+                              label: 'Nom complet *',
+                              icon: Icons.person_outline,
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Requis' : null,
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Phone
+                            _buildOutlinedField(
+                              controller: _phoneController,
+                              label: 'Téléphone *',
+                              icon: Icons.phone_outlined,
+                              keyboardType: TextInputType.phone,
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Requis' : null,
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Email
+                            _buildOutlinedField(
+                              controller: _emailController,
+                              label: 'Email (Optionnel)',
+                              icon: Icons.email_outlined,
+                              keyboardType: TextInputType.emailAddress,
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Quartier
+                            _buildOutlinedField(
+                              controller: _quartierController,
+                              label: 'Quartier / Secteur *',
+                              icon: Icons.location_city_outlined,
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Requis' : null,
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Category dropdown
+                            _buildOutlinedDropdown(),
+                            const SizedBox(height: 16),
+
+                            // Objet
+                            _buildOutlinedField(
+                              controller: _objetController,
+                              label: 'Objet de la réclamation *',
+                              icon: Icons.title_outlined,
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Requis' : null,
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Description
+                            _buildOutlinedField(
+                              controller: _descriptionController,
+                              label: 'Description détaillée *',
+                              icon: Icons.description_outlined,
+                              maxLines: 4,
+                              validator: (v) =>
+                                  v == null || v.isEmpty ? 'Requis' : null,
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Attachment section
+                            _buildAttachmentSection(),
+
+                            const SizedBox(height: 28),
+
+                            // Submit button - solid Emerald Green
+                            SizedBox(
+                              width: double.infinity,
+                              height: 54,
+                              child: ElevatedButton(
+                                onPressed: _isSubmitting ? null : _submit,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppTheme.secondary,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shadowColor: Colors.transparent,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                child: _isSubmitting
+                                    ? const SizedBox(
+                                        height: 24,
+                                        width: 24,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          const Icon(
+                                            Icons.send,
+                                            size: 20,
+                                            color: Colors.white,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            'Soumettre la réclamation',
+                                            style: GoogleFonts.cairo(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOutlinedField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    TextInputType? keyboardType,
+    int maxLines = 1,
+    String? Function(String?)? validator,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextFormField(
+          controller: controller,
+          keyboardType: keyboardType,
+          maxLines: maxLines,
+          style: GoogleFonts.cairo(fontSize: 14),
+          validator: validator,
+          decoration: InputDecoration(
+            labelText: label,
+            labelStyle: GoogleFonts.cairo(
+              fontSize: 13.5,
+              color: AppTheme.textMuted,
+            ),
+            prefixIcon: Icon(icon, color: AppTheme.primary, size: 20),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppTheme.borderLight),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppTheme.borderLight),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppTheme.primary, width: 1.8),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppTheme.error),
+            ),
+            errorStyle: GoogleFonts.cairo(
+              fontSize: 12,
+              color: AppTheme.error,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOutlinedDropdown() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField<String>(
+          value: _selectedCategorie,
+          style: GoogleFonts.cairo(fontSize: 14),
+          decoration: InputDecoration(
+            labelText: 'Catégorie de l\'incident *',
+            labelStyle: GoogleFonts.cairo(
+              fontSize: 13.5,
+              color: AppTheme.textMuted,
+            ),
+            prefixIcon: const Icon(Icons.category, color: AppTheme.primary, size: 20),
+            filled: true,
+            fillColor: Colors.white,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppTheme.borderLight),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppTheme.borderLight),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: AppTheme.primary, width: 1.8),
+            ),
+            errorStyle: GoogleFonts.cairo(
+              fontSize: 12,
+              color: AppTheme.error,
+            ),
+          ),
+          items: _categories.map((c) {
+            return DropdownMenuItem(
+              value: c,
+              child: Text(c, style: GoogleFonts.cairo(fontSize: 14, color: AppTheme.textPrimary)),
+            );
+          }).toList(),
+          onChanged: (v) => setState(() => _selectedCategorie = v),
+          validator: (v) => v == null ? 'Requis' : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAttachmentSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Pièce jointe (Photo)',
+                style: GoogleFonts.cairo(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (_attachment != null)
+          Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: AppTheme.borderLight),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.file(
+                    _attachment!,
+                    height: 110,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: AppTheme.error.withValues(alpha: 0.95),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: IconButton(
+                      icon: const Icon(Icons.close, color: Colors.white),
+                      iconSize: 20,
+                      padding: const EdgeInsets.all(4),
+                      onPressed: () => setState(() {
+                        _attachment = null;
+                        _attachmentName = null;
+                      }),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 6,
+                  left: 8,
+                  right: 40,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      _attachmentName ?? '',
+                      style: GoogleFonts.cairo(
+                        fontSize: 10,
+                        color: Colors.white,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          Container(
+            height: 110,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: AppTheme.borderLight,
+              border: Border.all(color: AppTheme.borderLight),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _pickImage,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.camera_alt_outlined,
+                    color: AppTheme.primary,
+                    size: 36,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Ajouter une photo',
+                    style: GoogleFonts.cairo(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Appareil photo / Galerie (optionnel)',
+                    style: GoogleFonts.cairo(
+                      fontSize: 10.5,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+==================== lib\screens\services_screen.dart ====================
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../utils/app_theme.dart';
+import '../utils/commune_header.dart';
+import '../utils/service_helper.dart';
+import '../providers/app_provider.dart';
+import '../models/service_model.dart';
+
+class ServicesScreen extends StatefulWidget {
+  const ServicesScreen({super.key});
+
+  @override
+  State<ServicesScreen> createState() => _ServicesScreenState();
+}
+
+class _ServicesScreenState extends State<ServicesScreen> {
+  String _searchQuery = '';
+  String? _selectedCategory;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AppProvider>().loadServices();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppProvider>();
+
+    final allServices = app.services;
+
+    var filtered = allServices.where((s) {
+      final title = s.title.toLowerCase();
+      final titleAr = s.titleAr.toLowerCase();
+      final desc = s.description.toLowerCase();
+      return title.contains(_searchQuery.toLowerCase()) ||
+          titleAr.contains(_searchQuery.toLowerCase()) ||
+          desc.contains(_searchQuery.toLowerCase());
+    }).toList();
+
+    final selectedCategory = _selectedCategory;
+    if (selectedCategory != null && selectedCategory.isNotEmpty) {
+      filtered = filtered.where((s) {
+        final cat = ServiceHelper.getServiceCategory(s).toLowerCase();
+        return cat == selectedCategory.toLowerCase();
+      }).toList();
+    }
+
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      body: Column(
+        children: [
+          CommuneHeader(
+            title: 'Services Municipaux',
+            subtitle: 'Découvrez tous les services de votre commune',
+          ),
+
+          const SizedBox(height: 16),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _buildSearchBar(),
+          ),
+
+          const SizedBox(height: 12),
+
+          _buildFilterChips(allServices),
+
+          const SizedBox(height: 16),
+
+          Expanded(
+            child: Consumer<AppProvider>(
+              builder: (context, app, _) {
+                if (app.isLoadingServices && allServices.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (filtered.isEmpty) {
+                  return _buildEmptyState(
+                    icon: Icons.search_off_outlined,
+                    title: app.error != null
+                        ? 'Erreur: ${app.error}'
+                        : 'Aucun service trouvé',
+                    onRetry: app.error != null
+                        ? () => context.read<AppProvider>().loadServices(force: true)
+                        : null,
+                  );
+                }
+
+                return RefreshIndicator(
+                  onRefresh: () => app.loadServices(force: true),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    physics: const ClampingScrollPhysics(),
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      final service = filtered[index];
+                      return _buildServiceListItem(context, service);
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderLight),
+        boxShadow: [AppTheme.cardShadow],
+      ),
+      child: TextField(
+        onChanged: (val) => setState(() => _searchQuery = val),
+        style: GoogleFonts.cairo(fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'Rechercher un service...',
+          hintStyle: GoogleFonts.cairo(
+            fontSize: 14,
+            color: AppTheme.textMuted,
+          ),
+          prefixIcon: const Icon(Icons.search, color: AppTheme.primary),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear, color: AppTheme.textMuted),
+                  onPressed: () => setState(() => _searchQuery = ''),
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 16),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterChips(List<ServiceModel> allServices) {
+    final categories = <String>[];
+    for (final s in allServices) {
+      final cat = ServiceHelper.getServiceCategory(s);
+      if (!categories.contains(cat)) {
+        categories.add(cat);
+      }
+    }
+
+    return SizedBox(
+      height: 44,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: categories.length + 1,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Padding(
+              padding: const EdgeInsets.only(left: 16, right: 8),
+              child: FilterChip(
+                label: Text(
+                  'Tous',
+                  style: GoogleFonts.cairo(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _selectedCategory == null
+                        ? AppTheme.primary
+                        : AppTheme.textSecondary,
+                  ),
+                ),
+                selected: _selectedCategory == null,
+                onSelected: (val) => setState(() => _selectedCategory = null),
+                backgroundColor: Colors.white,
+                checkmarkColor: AppTheme.primary,
+                selectedColor: serviceTint(AppTheme.primary),
+                side: BorderSide(
+                  color: _selectedCategory == null
+                      ? AppTheme.primary
+                      : AppTheme.borderLight,
+                ),
+              ),
+            );
+          }
+          final cat = categories[index - 1];
+          final isSelected = _selectedCategory == cat;
+          final color = _getCategoryColor(cat);
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilterChip(
+              label: Text(
+                cat,
+                style: GoogleFonts.cairo(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isSelected ? color : AppTheme.textSecondary,
+                ),
+              ),
+              selected: isSelected,
+              onSelected: (val) => setState(() =>
+                  _selectedCategory = val ? cat : null),
+              backgroundColor: Colors.white,
+              checkmarkColor: color,
+              selectedColor: serviceTint(color),
+              side: BorderSide(
+                color: isSelected ? color : AppTheme.borderLight,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildServiceListItem(BuildContext context, ServiceModel service) {
+    final icon = ServiceHelper.getServiceIcon(service);
+    final color = ServiceHelper.getServiceColor(service);
+    final category = ServiceHelper.getServiceCategory(service);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderLight),
+        boxShadow: [AppTheme.cardShadow],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          contentPadding: const EdgeInsets.all(16),
+          leading: Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: serviceTint(color),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: serviceBorder(color)),
+            ),
+            child: Icon(icon, color: color, size: 26),
+          ),
+          title: Text(
+            service.title,
+            style: GoogleFonts.cairo(
+              fontSize: 15.5,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.textPrimary,
+            ),
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 6),
+              Text(
+                category,
+                style: GoogleFonts.cairo(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 6),
+              if (service.description.isNotEmpty)
+                Text(
+                  service.description,
+                  style: GoogleFonts.cairo(
+                    fontSize: 13,
+                    color: AppTheme.textSecondary,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              if (service.delay != null && service.delay!.isNotEmpty)
+                const SizedBox(height: 6),
+              if (service.delay != null && service.delay!.isNotEmpty)
+                Row(
+                  children: [
+                    Icon(Icons.access_time, size: 13, color: AppTheme.textMuted),
+                    const SizedBox(width: 6),
+                    Text(
+                      service.delay!,
+                      style: GoogleFonts.cairo(
+                        fontSize: 12,
+                        color: AppTheme.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          trailing: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: serviceTint(color),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: serviceBorder(color)),
+            ),
+            child: Text(
+              category,
+              style: GoogleFonts.cairo(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+          ),
+          onTap: () {},
+        ),
+      ),
+    );
+  }
+
+  Color _getCategoryColor(String cat) {
+    switch (cat) {
+      case 'État Civil':
+        return AppTheme.primary;
+      case 'Urbanisme':
+        return const Color(0xFFF97316);
+      case 'Social':
+        return const Color(0xFFEC4899);
+      case 'Voirie':
+        return const Color(0xFFFBBF24);
+      case 'Environnement':
+        return AppTheme.secondary;
+      case 'Énergie':
+        return const Color(0xFF6366F1);
+      case 'Eau':
+        return const Color(0xFF06B6D4);
+      case 'Sécurité':
+        return const Color(0xFFEF4444);
+      default:
+        return AppTheme.primary;
+    }
+  }
+
+  Widget _buildEmptyState({
+    required IconData icon,
+    required String title,
+    VoidCallback? onRetry,
+  }) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: AppTheme.borderLight,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Icon(icon, size: 56, color: AppTheme.textMuted),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            title,
+            style: GoogleFonts.cairo(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Vérifiez votre recherche ou réessayez plus tard',
+            style: GoogleFonts.cairo(
+              fontSize: 14,
+              color: AppTheme.textSecondary,
+            ),
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: onRetry,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
+              ),
+              child: Text(
+                'Réessayer',
+                style: GoogleFonts.cairo(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+==================== lib\screens\splash_screen.dart ====================
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../utils/app_theme.dart';
+import '../providers/app_provider.dart';
+
+/// Splash Screen - Moroccan Civic-Tech aesthetic.
+/// Full-screen gradient Royal Blue → Navy with pulsing rings behind logo card,
+/// typography stack, horizontal progress bar, and bilingual captions.
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _pulseAnimation;
+  late Animation<double> _progressAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _controller = AnimationController(
+      duration: const Duration(seconds: 3),
+      vsync: this,
+    )..repeat(reverse: true);
+
+    _pulseAnimation = Tween<double>(begin: 0.85, end: 1.15).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+
+    _progressAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.8, curve: Curves.easeOutCubic),
+      ),
+    );
+
+    // Preload data during splash so HomeScreen opens immediately
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AppProvider>().loadServices();
+        context.read<AppProvider>().loadActualites();
+      }
+    });
+
+    // Navigate to home after minimum splash delay (1500ms)
+    Timer(const Duration(milliseconds: 1500), () {
+      if (mounted) {
+        Navigator.pushReplacementNamed(context, '/home');
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppTheme.primary,
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [AppTheme.primary, AppTheme.primaryDark, AppTheme.primaryDeep],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Top-right subtle geometric accent
+              const Spacer(flex: 2),
+
+              // Centerpiece: pulsing rings + logo card
+              FadeTransition(
+                opacity: _pulseAnimation,
+                child: Column(
+                  children: [
+                    // Pulsing translucent rings
+                    AnimatedBuilder(
+                      animation: _pulseAnimation,
+                      builder: (context, child) {
+                        return Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              width: 150 * _pulseAnimation.value,
+                              height: 150 * _pulseAnimation.value,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppTheme.secondary.withValues(alpha: 0.25),
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              width: 110 * _pulseAnimation.value,
+                              height: 110 * _pulseAnimation.value,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppTheme.secondary.withValues(alpha: 0.15),
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                            child!,
+                          ],
+                        );
+                      },
+                      child: Container(
+                        width: 124,
+                        height: 124,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(28),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.25),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        padding: const EdgeInsets.all(10),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: Image.asset(
+                            'assets/images/city_access_logo.jpg',
+                            height: 104,
+                            width: 104,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 26),
+
+              // Typography stack
+              Column(
+                children: [
+                  Text(
+                    'CityAccess',
+                    style: GoogleFonts.cairo(
+                      fontSize: 34,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.secondary,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Commune de Bni Tadjite',
+                    style: GoogleFonts.cairo(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                ],
+              ),
+
+              const SizedBox(height: 18),
+
+              // Frosted pill badge
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: AppTheme.error,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Portail Citoyen Officiel',
+                      style: GoogleFonts.cairo(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const Spacer(flex: 3),
+
+              // Bottom loading area
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Horizontal progress bar
+                  SizedBox(
+                    width: 260,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(
+                        value: _progressAnimation.value,
+                        backgroundColor: Colors.white.withValues(alpha: 0.15),
+                        valueColor: const AlwaysStoppedAnimation(AppTheme.secondary),
+                        minHeight: 5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Chargement des services municipaux...',
+                        style: GoogleFonts.cairo(
+                          fontSize: 12,
+                          color: Colors.white.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Royaume du Maroc',
+                        style: GoogleFonts.cairo(
+                          fontSize: 11,
+                          color: Colors.white.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '•',
+                        style: GoogleFonts.cairo(
+                          fontSize: 11,
+                          color: Colors.white.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Propulsé par CityAccess • v1.0.0',
+                        style: GoogleFonts.cairo(
+                          fontSize: 11,
+                          color: Colors.white.withValues(alpha: 0.55),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 26),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+==================== lib\services\api_service.dart ====================
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import '../utils/api_config.dart';
+import '../models/service_model.dart';
+import '../models/actualite_model.dart';
+import '../models/reclamation_model.dart';
+
+class ApiService {
+  static final ApiService _instance = ApiService._internal();
+  factory ApiService() => _instance;
+  ApiService._internal();
+
+  final http.Client _client = http.Client();
+
+  Future<Map<String, String>> _headers() async {
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+    };
+  }
+
+  Future<List<ServiceModel>> getServices() async {
+    try {
+      debugPrint('[API] getServices() - starting request');
+
+      final response = await _client.get(
+        Uri.parse('${ApiConfig.baseUrl}/services'),
+        headers: await _headers(),
+      ).timeout(ApiConfig.connectionTimeout);
+
+      debugPrint('[API] getServices() - status: ${response.statusCode}');
+
+      final result = _handleResponse(response);
+
+      debugPrint('[API] getServices() - success=${result['success']}');
+
+      if (result['success'] != true) {
+        throw Exception(result['message'] ?? 'Erreur chargement services');
+      }
+
+      final data = result['data'];
+      if (data == null) {
+        return [];
+      }
+
+      return parseServices(data);
+    } on SocketException {
+      throw Exception('Impossible de se connecter au serveur. Vérifiez que Laravel est démarré.');
+    } on TimeoutException {
+      throw Exception('Délai d\'attente dépassé. Le serveur ne répond pas.');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> getService(int id) async {
+    final response = await _client.get(
+      Uri.parse('${ApiConfig.baseUrl}/services/$id'),
+      headers: await _headers(),
+    ).timeout(ApiConfig.connectionTimeout);
+
+    return _handleResponse(response);
+  }
+
+  Future<Map<String, dynamic>> getActualites({int page = 1, int perPage = 15}) async {
+    try {
+      debugPrint('[API] getActualites() - starting request page=$page');
+
+      final response = await _client.get(
+        Uri.parse(
+          '${ApiConfig.baseUrl}/actualites?page=$page&per_page=$perPage',
+        ),
+        headers: await _headers(),
+      ).timeout(ApiConfig.connectionTimeout);
+
+      debugPrint('[API] getActualites() - status: ${response.statusCode}');
+
+      final result = _handleResponse(response);
+
+      debugPrint('[API] getActualites() - success=${result['success']}');
+
+      if (result['data'] is List) {
+        debugPrint('[API] getActualites() - ${(result['data'] as List).length} actualités');
+      }
+
+      return result;
+    } on SocketException {
+      throw Exception('Impossible de se connecter au serveur. Vérifiez que Laravel est démarré.');
+    } on TimeoutException {
+      throw Exception('Délai d\'attente dépassé. Le serveur ne répond pas.');
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> getActualite(int id) async {
+    final response = await _client.get(
+      Uri.parse('${ApiConfig.baseUrl}/actualites/$id'),
+      headers: await _headers(),
+    ).timeout(ApiConfig.connectionTimeout);
+
+    return _handleResponse(response);
+  }
+
+  Future<Map<String, dynamic>> getReclamations({int page = 1, int perPage = 15}) async {
+    final response = await _client.get(
+      Uri.parse(
+        '${ApiConfig.baseUrl}/reclamations?page=$page&per_page=$perPage',
+      ),
+      headers: await _headers(),
+    ).timeout(ApiConfig.connectionTimeout);
+
+    return _handleResponse(response);
+  }
+
+  Future<Map<String, dynamic>> getReclamation(int id) async {
+    final response = await _client.get(
+      Uri.parse('${ApiConfig.baseUrl}/reclamations/$id'),
+      headers: await _headers(),
+    ).timeout(ApiConfig.connectionTimeout);
+
+    return _handleResponse(response);
+  }
+
+  Future<Map<String, dynamic>> submitReclamation({
+    required String citizenName,
+    required String citizenPhone,
+    String? citizenEmail,
+    required String quartier,
+    required String categorie,
+    required String objet,
+    required String description,
+    File? attachment,
+  }) async {
+    var request = http.MultipartRequest(
+      'POST',
+      Uri.parse('${ApiConfig.baseUrl}/reclamations'),
+    );
+
+    request.headers.addAll(await _headers()..remove('Content-Type'));
+
+    request.fields['citizen_name'] = citizenName;
+    request.fields['citizen_phone'] = citizenPhone;
+    if (citizenEmail != null) request.fields['citizen_email'] = citizenEmail;
+    request.fields['quartier'] = quartier;
+    request.fields['categorie'] = categorie;
+    request.fields['objet'] = objet;
+    request.fields['description'] = description;
+
+    if (attachment != null) {
+      request.files.add(await http.MultipartFile.fromPath(
+        'attachment',
+        attachment.path,
+      ));
+    }
+
+    try {
+      final streamedResponse = await request.send().timeout(ApiConfig.connectionTimeout);
+      final response = await http.Response.fromStream(streamedResponse);
+      return _handleResponse(response);
+    } on SocketException {
+      throw Exception('Impossible de se connecter au serveur.');
+    } on TimeoutException {
+      throw Exception('Délai d\'attente dépassé lors de l\'envoi.');
+    } catch (e) {
+      throw Exception('Erreur lors de l\'envoi: $e');
+    }
+  }
+
+  Future<Map<String, dynamic>> submitContact({
+    required String name,
+    required String email,
+    String? phone,
+    required String subject,
+    required String message,
+  }) async {
+    try {
+      final response = await _client.post(
+        Uri.parse('${ApiConfig.baseUrl}/contact'),
+        headers: await _headers(),
+        body: jsonEncode({
+          'name': name,
+          'email': email,
+          'phone': phone,
+          'subject': subject,
+          'message': message,
+        }),
+      ).timeout(ApiConfig.connectionTimeout);
+
+      return _handleResponse(response);
+    } on SocketException {
+      throw Exception('Impossible de se connecter au serveur.');
+    } on TimeoutException {
+      throw Exception('Délai d\'attente dépassé lors de l\'envoi.');
+    } catch (e) {
+      throw Exception('Erreur lors de l\'envoi: $e');
+    }
+  }
+
+  Future<Map<String, dynamic>> getSettings() async {
+    final response = await _client.get(
+      Uri.parse('${ApiConfig.baseUrl}/settings'),
+      headers: await _headers(),
+    ).timeout(ApiConfig.connectionTimeout);
+
+    return _handleResponse(response);
+  }
+
+  Future<Map<String, dynamic>> getSetting(String key) async {
+    final response = await _client.get(
+      Uri.parse('${ApiConfig.baseUrl}/settings/$key'),
+      headers: await _headers(),
+    ).timeout(ApiConfig.connectionTimeout);
+
+    return _handleResponse(response);
+  }
+
+  Map<String, dynamic> _handleResponse(http.Response response) {
+    try {
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      return {
+        'statusCode': response.statusCode,
+        'success': body['success'] ?? false,
+        'message': body['message'] ?? '',
+        'data': body['data'],
+      };
+    } catch (e) {
+      return {
+        'statusCode': response.statusCode,
+        'success': false,
+        'message': 'Erreur de réponse serveur: $e',
+        'data': null,
+      };
+    }
+  }
+
+  List<ServiceModel> parseServices(dynamic data) {
+    if (data == null) return [];
+    if (data is! List) return [];
+    final List<dynamic> list = data;
+    return list.map((json) {
+      return json is Map<String, dynamic> ? ServiceModel.fromJson(json) : ServiceModel.fromJson({});
+    }).toList();
+  }
+
+  List<ActualiteModel> parseActualites(dynamic data) {
+    if (data == null) return [];
+    if (data is! List) return [];
+    final List<dynamic> list = data;
+    return list.map((json) {
+      return json is Map<String, dynamic> ? ActualiteModel.fromJson(json) : ActualiteModel.fromJson({});
+    }).toList();
+  }
+
+  List<ReclamationModel> parseReclamations(dynamic data) {
+    if (data == null) return [];
+    if (data is! List) return [];
+    final List<dynamic> list = data;
+    return list.map((json) {
+      return json is Map<String, dynamic> ? ReclamationModel.fromJson(json) : ReclamationModel.fromJson({});
+    }).toList();
+  }
+
+  void dispose() {
+    _client.close();
+  }
+}
+
+==================== lib\utils\api_config.dart ====================
+class ApiConfig {
+  static const String baseUrl = 'http://127.0.0.1:8000/api/v1';
+  // Use 'http://10.0.2.2:8000/api/v1' for Android emulator
+  // Use 'http://192.168.x.x:8000/api/v1' for physical device
+  // Use 'http://localhost:8000/api/v1' for web
+
+  static const Duration connectionTimeout = Duration(seconds: 30);
+  static const Duration receiveTimeout = Duration(seconds: 30);
+}
+
+
+==================== lib\utils\app_theme.dart ====================
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+/// Moroccan Civic-Tech Design System - CityAccess - Commune de Bni Tadjite
+/// Primary: Royal Blue #0F4C81 | Deep: #0B3A66 | Navy: #072745
+/// Secondary: Emerald Green #10B981
+/// Background: Light Slate #F8FAFC | Surface: #FFFFFF
+/// Text: #0F172A / #64748B / #94A3B8 | Border: #E2E8F0 / #CBD5E1
+
+class AppTheme {
+  static const Color primary = Color(0xFF0F4C81);      // Royal Blue
+  static const Color primaryDark = Color(0xFF0B3A66);
+  static const Color primaryDeep = Color(0xFF072745);
+  static const Color secondary = Color(0xFF10B981);    // Emerald Green
+  static const Color secondaryDark = Color(0xFF059669);
+
+  static const Color background = Color(0xFFF8FAFC);
+  static const Color surface = Color(0xFFFFFFFF);
+
+  static const Color textPrimary = Color(0xFF0F172A);
+  static const Color textSecondary = Color(0xFF64748B);
+  static const Color textMuted = Color(0xFF94A3B8);
+
+  static const Color borderLight = Color(0xFFE2E8F0);
+  static const Color border = Color(0xFFCBD5E1);
+
+  static const Color error = Color(0xFFEF4444);
+  static const Color warning = Color(0xFFF59E0B);
+  static const Color info = Color(0xFF3B82F6);
+  static const Color success = Color(0xFF10B981);
+
+  // Tinted pastel surfaces for service cards (color.withValues alpha-based)
+  static Color tint(Color c) => c.withValues(alpha: 0.08);
+  static Color tintBorder(Color c) => c.withValues(alpha: 0.35);
+
+  static TextTheme get cairoFont => GoogleFonts.cairoTextTheme();
+
+  static const double cardRadius = 16.0;
+  static const double buttonRadius = 12.0;
+  static const double inputRadius = 12.0;
+  static const double headerRadius = 28.0;
+
+  static ThemeData lightTheme() {
+    return ThemeData(
+      useMaterial3: true,
+      fontFamily: 'Cairo',
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: background,
+      colorScheme: const ColorScheme.light(
+        primary: primary,
+        secondary: secondary,
+        surface: surface,
+        onPrimary: Colors.white,
+        onSurface: textPrimary,
+        error: error,
+      ),
+      textTheme: GoogleFonts.cairoTextTheme(
+        ThemeData.light().textTheme,
+      ).copyWith(
+        headlineLarge: GoogleFonts.cairo(
+          fontSize: 32,
+          fontWeight: FontWeight.bold,
+          color: textPrimary,
+        ),
+        headlineMedium: GoogleFonts.cairo(
+          fontSize: 28,
+          fontWeight: FontWeight.bold,
+          color: textPrimary,
+        ),
+        titleLarge: GoogleFonts.cairo(
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+          color: textPrimary,
+        ),
+        titleMedium: GoogleFonts.cairo(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: textPrimary,
+        ),
+        bodyLarge: GoogleFonts.cairo(
+          fontSize: 16,
+          color: textPrimary,
+        ),
+        bodyMedium: GoogleFonts.cairo(
+          fontSize: 14,
+          color: textSecondary,
+        ),
+        labelLarge: GoogleFonts.cairo(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: textPrimary,
+        ),
+      ),
+      cardTheme: const CardThemeData(
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(cardRadius)),
+          side: BorderSide(color: borderLight),
+        ),
+        color: surface,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primary,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(buttonRadius)),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          textStyle: GoogleFonts.cairo(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: primary,
+          side: const BorderSide(color: primary),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(buttonRadius)),
+          ),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+          textStyle: GoogleFonts.cairo(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(inputRadius)),
+          borderSide: const BorderSide(color: borderLight),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(inputRadius)),
+          borderSide: const BorderSide(color: borderLight),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(inputRadius)),
+          borderSide: const BorderSide(color: primary, width: 1.8),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(inputRadius)),
+          borderSide: const BorderSide(color: error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(inputRadius)),
+          borderSide: const BorderSide(color: error, width: 1.8),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(inputRadius)),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+        ),
+        labelStyle: GoogleFonts.cairo(
+          fontSize: 14,
+          color: textMuted,
+        ),
+        hintStyle: GoogleFonts.cairo(
+          fontSize: 14,
+          color: textMuted,
+        ),
+        prefixIconColor: primary,
+        suffixIconColor: textMuted,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        backgroundColor: Colors.white,
+        indicatorColor: Colors.transparent,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return GoogleFonts.cairo(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: primary,
+            );
+          }
+          return GoogleFonts.cairo(
+            fontSize: 11,
+            fontWeight: FontWeight.normal,
+            color: textMuted,
+          );
+        }),
+      ),
+      appBarTheme: const AppBarTheme(
+        elevation: 0,
+        centerTitle: false,
+        backgroundColor: Colors.transparent,
+        iconTheme: IconThemeData(color: primary),
+      ),
+    );
+  }
+
+  static BoxShadow get cardShadow => BoxShadow(
+        color: Colors.black.withValues(alpha: 0.04),
+        blurRadius: 6,
+        offset: const Offset(0, 2),
+      );
+
+  static BoxDecoration get cardDecoration => BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.all(Radius.circular(cardRadius)),
+        border: Border.all(color: borderLight),
+        boxShadow: [cardShadow],
+      );
+
+  static BoxDecoration get outlinedInputDecoration => BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.all(Radius.circular(inputRadius)),
+        border: Border.all(color: borderLight),
+      );
+
+  static BoxDecoration get focusedInputDecoration => BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.all(Radius.circular(inputRadius)),
+        border: Border.all(color: primary, width: 1.8),
+      );
+}
+
+// ==========================================
+// Helper: tinted pastel color for service cards
+// ==========================================
+Color serviceTint(Color base) => base.withValues(alpha: 0.08);
+Color serviceBorder(Color base) => base.withValues(alpha: 0.30);
+
+// ==========================================
+// Helper: format a DateTime to DD/MM/YYYY
+// ==========================================
+String formatDateDDMMYYYY(DateTime? d) {
+  if (d == null) return '';
+  return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+}
+
+// ==========================================
+// Helper: format file size
+// ==========================================
+String formatFileSize(int bytes) {
+  if (bytes < 1024) return '$bytes o';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} Ko';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} Mo';
+}
+
+==================== lib\utils\commune_header.dart ====================
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../utils/app_theme.dart';
+
+/// Moroccan Civic-Tech - Shared curved edge-to-edge header.
+///
+/// Extends behind the status bar with a translucent Royal Blue gradient,
+/// rounded bottom corners, CityAccess logo badge, bold white title,
+/// French subtitle, and an optional translucent pill badge.
+class CommuneHeader extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final String? badgeText;
+  final String? dateText;
+  final bool showLogoBadge;
+
+  const CommuneHeader({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    this.badgeText,
+    this.dateText,
+    this.showLogoBadge = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final topPadding = MediaQuery.paddingOf(context).top;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [AppTheme.primary, AppTheme.primaryDark, AppTheme.primaryDeep],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+        ),
+        padding: EdgeInsets.fromLTRB(20, topPadding + 16, 20, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                  ),
+                  padding: const EdgeInsets.all(6),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.asset(
+                      'assets/images/city_access_logo.jpg',
+                      height: 48,
+                      width: 48,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (badgeText != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: AppTheme.secondary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                badgeText!,
+                                style: GoogleFonts.cairo(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 6),
+                      Text(
+                        title,
+                        style: GoogleFonts.cairo(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: GoogleFonts.cairo(
+                          fontSize: 13.5,
+                          color: Colors.white.withValues(alpha: 0.92),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!showLogoBadge)
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                    ),
+                    child: const Icon(Icons.local_police, color: Colors.white, size: 24),
+                  ),
+              ],
+            ),
+            if (dateText != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.today, size: 12, color: Colors.white),
+                    const SizedBox(width: 6),
+                    Text(
+                      dateText!,
+                      style: GoogleFonts.cairo(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+==================== lib\utils\service_helper.dart ====================
+import 'package:flutter/material.dart';
+import '../models/service_model.dart';
+import 'app_theme.dart';
+
+/// Service Helper - Returns appropriate icon and color for each service type
+class ServiceHelper {
+  static IconData getServiceIcon(ServiceModel service) {
+    final title = service.title.toLowerCase();
+    final titleAr = service.titleAr.toLowerCase();
+
+    // État civil / Documentation
+    if (title.contains('état civil') ||
+        title.contains('etat civil') ||
+        title.contains('document') ||
+        title.contains('carte') ||
+        title.contains(' acte') ||
+        titleAr.contains('الحالة المدنية') ||
+        titleAr.contains('وثيقة') ||
+        titleAr.contains('بطاقة')) {
+      return Icons.badge_outlined;
+    }
+
+    // Urbanisme / Permis / Construction
+    if (title.contains('urbanisme') ||
+        title.contains('permis') ||
+        title.contains('construction') ||
+        title.contains('batiment') ||
+        title.contains('bâtiment') ||
+        titleAr.contains('التعمير') ||
+        titleAr.contains('رخصة') ||
+        titleAr.contains('بناء')) {
+      return Icons.home_work_outlined;
+    }
+
+    // Social / Aide / Solidarité
+    if (title.contains('social') ||
+        title.contains('aide') ||
+        title.contains('solidarit') ||
+        title.contains('solidarité') ||
+        title.contains('personne') ||
+        titleAr.contains('الشؤون الاجتماعية') ||
+        titleAr.contains('مساعدة') ||
+        titleAr.contains('تضامن')) {
+      return Icons.volunteer_activism_outlined;
+    }
+
+    // Travaux / Voirie / Routes
+    if (title.contains('travaux') ||
+        title.contains('voirie') ||
+        title.contains('route') ||
+        title.contains('rout') ||
+        title.contains('infrastructure') ||
+        titleAr.contains('الأشغال') ||
+        titleAr.contains('الطرق') ||
+        titleAr.contains('الطريق') ||
+        titleAr.contains('بنية تحتية')) {
+      return Icons.construction_outlined;
+    }
+
+    // Hygiène / Environnement / Propreté
+    if (title.contains('hygiène') ||
+        title.contains('hygiene') ||
+        title.contains('environnement') ||
+        title.contains('propret') ||
+        title.contains('nettoi') ||
+        title.contains('déchet') ||
+        title.contains('dechet') ||
+        titleAr.contains('النظافة') ||
+        titleAr.contains('البيئة') ||
+        titleAr.contains('محلات') ||
+        titleAr.contains('نظافة')) {
+      return Icons.eco_outlined;
+    }
+
+    // Éclairage / Électricité / Énergie
+    if (title.contains('éclairage') ||
+        title.contains('eclairage') ||
+        title.contains('électricité') ||
+        title.contains('electricite') ||
+        title.contains('énergie') ||
+        title.contains('energie') ||
+        titleAr.contains('الإضاءة') ||
+        titleAr.contains('الكهرباء') ||
+        titleAr.contains('طاقة')) {
+      return Icons.lightbulb_outline;
+    }
+
+    // Eau / Assainissement
+    if (title.contains('eau') ||
+        title.contains('assainissement') ||
+        title.contains('plomberie') ||
+        titleAr.contains('الماء') ||
+        titleAr.contains('الماء والصرف') ||
+        titleAr.contains('صرف')) {
+      return Icons.water_drop_outlined;
+    }
+
+    // Sécurité / Police / Protection
+    if (title.contains('sécurité') ||
+        title.contains('securite') ||
+        title.contains('police') ||
+        title.contains('protection') ||
+        titleAr.contains('الأمن') ||
+        titleAr.contains('الشرطة') ||
+        titleAr.contains('أمان')) {
+      return Icons.build_circle_outlined;
+    }
+
+    // Bruit / Nuisance
+    if (title.contains('bruit') ||
+        title.contains('nuisance') ||
+        titleAr.contains('الضجيج') ||
+        titleAr.contains('ضوضاء')) {
+      return Icons.volume_off_outlined;
+    }
+
+    // Default
+    return Icons.build_circle_outlined;
+  }
+
+  static Color getServiceColor(ServiceModel service) {
+    final title = service.title.toLowerCase();
+    final titleAr = service.titleAr.toLowerCase();
+
+    // État civil / Documentation - Blue
+    if (title.contains('état civil') ||
+        title.contains('etat civil') ||
+        title.contains('document') ||
+        title.contains('carte') ||
+        title.contains(' acte') ||
+        titleAr.contains('الحالة المدنية') ||
+        titleAr.contains('وثيقة') ||
+        titleAr.contains('بطاقة')) {
+      return const Color(0xFF0F4C81); // Royal Blue
+    }
+
+    // Urbanisme / Permis - Orange
+    if (title.contains('urbanisme') ||
+        title.contains('permis') ||
+        title.contains('construction') ||
+        title.contains('batiment') ||
+        title.contains('bâtiment') ||
+        titleAr.contains('التعمير') ||
+        titleAr.contains('رخصة') ||
+        titleAr.contains('بناء')) {
+      return const Color(0xFFF97316); // Orange
+    }
+
+    // Social / Aide - Pink
+    if (title.contains('social') ||
+        title.contains('aide') ||
+        title.contains('solidarit') ||
+        title.contains('solidarité') ||
+        title.contains('personne') ||
+        titleAr.contains('الشؤون الاجتماعية') ||
+        titleAr.contains('مساعدة') ||
+        titleAr.contains('تضامن')) {
+      return const Color(0xFFEC4899); // Pink
+    }
+
+    // Travaux / Voirie - Yellow/Amber
+    if (title.contains('travaux') ||
+        title.contains('voirie') ||
+        title.contains('route') ||
+        title.contains('rout') ||
+        title.contains('infrastructure') ||
+        titleAr.contains('الأشغال') ||
+        titleAr.contains('الطرق') ||
+        titleAr.contains('الطريق') ||
+        titleAr.contains('بنية تحتية')) {
+      return const Color(0xFFFBBF24); // Amber
+    }
+
+    // Hygiène / Environnement - Green
+    if (title.contains('hygiène') ||
+        title.contains('hygiene') ||
+        title.contains('environnement') ||
+        title.contains('propret') ||
+        title.contains('nettoi') ||
+        title.contains('déchet') ||
+        title.contains('dechet') ||
+        titleAr.contains('النظافة') ||
+        titleAr.contains('البيئة') ||
+        titleAr.contains('محلات') ||
+        titleAr.contains('نظافة')) {
+      return const Color(0xFF10B981); // Emerald Green
+    }
+
+    // Éclairage / Électricité - Indigo
+    if (title.contains('éclairage') ||
+        title.contains('eclairage') ||
+        title.contains('électricité') ||
+        title.contains('electricite') ||
+        title.contains('énergie') ||
+        title.contains('energie') ||
+        titleAr.contains('الإضاءة') ||
+        titleAr.contains('الكهرباء') ||
+        titleAr.contains('طاقة')) {
+      return const Color(0xFF6366F1); // Indigo
+    }
+
+    // Eau / Assainissement - Cyan
+    if (title.contains('eau') ||
+        title.contains('assainissement') ||
+        title.contains('plomberie') ||
+        titleAr.contains('الماء') ||
+        titleAr.contains('الماء والصرف') ||
+        titleAr.contains('صرف')) {
+      return const Color(0xFF06B6D4); // Cyan
+    }
+
+    // Sécurité - Red
+    if (title.contains('sécurité') ||
+        title.contains('securite') ||
+        title.contains('police') ||
+        title.contains('protection') ||
+        titleAr.contains('الأمن') ||
+        titleAr.contains('الشرطة') ||
+        titleAr.contains('أمان')) {
+      return const Color(0xFFEF4444); // Red
+    }
+
+    // Bruit - Purple
+    if (title.contains('bruit') ||
+        title.contains('nuisance') ||
+        titleAr.contains('الضجيج') ||
+        titleAr.contains('ضوضاء')) {
+      return const Color(0xFFA855F7); // Purple
+    }
+
+    // Default - Primary
+    return AppTheme.primary;
+  }
+
+  static Color getServiceBgColor(ServiceModel service) {
+    return getServiceColor(service).withValues(alpha: 0.1);
+  }
+
+  static String getServiceCategory(ServiceModel service) {
+    final title = service.title.toLowerCase();
+    final titleAr = service.titleAr.toLowerCase();
+
+    if (title.contains('état civil') ||
+        title.contains('etat civil') ||
+        titleAr.contains('الحالة المدنية')) {
+      return 'État Civil';
+    }
+    if (title.contains('urbanisme') ||
+        title.contains('permis') ||
+        titleAr.contains('التعمير') ||
+        titleAr.contains('رخصة')) {
+      return 'Urbanisme';
+    }
+    if (title.contains('social') ||
+        title.contains('aide') ||
+        titleAr.contains('الشؤون الاجتماعية') ||
+        titleAr.contains('مساعدة')) {
+      return 'Social';
+    }
+    if (title.contains('travaux') ||
+        title.contains('voirie') ||
+        titleAr.contains('الأشغال') ||
+        titleAr.contains('الطرق')) {
+      return 'Voirie';
+    }
+    if (title.contains('hygiène') ||
+        title.contains('hygiene') ||
+        title.contains('environnement') ||
+        titleAr.contains('النظافة') ||
+        titleAr.contains('البيئة')) {
+      return 'Environnement';
+    }
+    if (title.contains('éclairage') ||
+        title.contains('eclairage') ||
+        title.contains('électricité') ||
+        titleAr.contains('الإضاءة') ||
+        titleAr.contains('الكهرباء')) {
+      return 'Énergie';
+    }
+    if (title.contains('eau') ||
+        title.contains('assainissement') ||
+        titleAr.contains('الماء')) {
+      return 'Eau';
+    }
+    if (title.contains('sécurité') ||
+        title.contains('securite') ||
+        titleAr.contains('الأمن')) {
+      return 'Sécurité';
+    }
+    return 'Général';
+  }
+}
+
+==================== pubspec.yaml ====================
+name: smartcommune_mobile
+description: "CityAccess - Commune de Bni Tadjite"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  shared_preferences: ^2.2.2
+  google_fonts: ^6.1.0
+  provider: ^6.1.1
+  image_picker: ^1.0.7
+  cached_network_image: ^4.1.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/city_access_logo.jpg"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/images/city_access_logo.jpg"
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
+
+

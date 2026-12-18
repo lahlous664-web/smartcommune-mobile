@@ -30,87 +30,84 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final app = context.watch<AppProvider>();
+
+    final allServices = app.services;
+
+    var filtered = allServices.where((s) {
+      final title = s.title.toLowerCase();
+      final titleAr = s.titleAr.toLowerCase();
+      final desc = s.description.toLowerCase();
+      return title.contains(_searchQuery.toLowerCase()) ||
+          titleAr.contains(_searchQuery.toLowerCase()) ||
+          desc.contains(_searchQuery.toLowerCase());
+    }).toList();
+
+    final selectedCategory = _selectedCategory;
+    if (selectedCategory != null && selectedCategory.isNotEmpty) {
+      filtered = filtered.where((s) {
+        final cat = ServiceHelper.getServiceCategory(s).toLowerCase();
+        return cat == selectedCategory.toLowerCase();
+      }).toList();
+    }
+
     return Scaffold(
       backgroundColor: AppTheme.background,
-      body: Consumer<AppProvider>(
-        builder: (context, app, _) {
-          final allServices = app.services;
+      body: Column(
+        children: [
+          CommuneHeader(
+            title: 'Services Municipaux',
+            subtitle: 'Découvrez tous les services de votre commune',
+          ),
 
-          // Filter by search query
-          var filtered = allServices.where((s) {
-            final title = s.title.toLowerCase();
-            final titleAr = s.titleAr.toLowerCase();
-            final desc = s.description.toLowerCase();
-            return title.contains(_searchQuery.toLowerCase()) ||
-                titleAr.contains(_searchQuery.toLowerCase()) ||
-                desc.contains(_searchQuery.toLowerCase());
-          }).toList();
+          const SizedBox(height: 16),
 
-          // Filter by category
-          final selectedCategory = _selectedCategory;
-          if (selectedCategory != null && selectedCategory.isNotEmpty) {
-            filtered = filtered.where((s) {
-              final cat = ServiceHelper.getServiceCategory(s).toLowerCase();
-              return cat == selectedCategory.toLowerCase();
-            }).toList();
-          }
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _buildSearchBar(),
+          ),
 
-          return Column(
-            children: [
-              CommuneHeader(
-                title: 'Services Municipaux',
-                subtitle: 'Découvrez tous les services de votre commune',
-              ),
+          const SizedBox(height: 12),
 
-              const SizedBox(height: 16),
+          _buildFilterChips(allServices),
 
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _buildSearchBar(),
-              ),
+          const SizedBox(height: 16),
 
-              const SizedBox(height: 12),
+          Expanded(
+            child: Consumer<AppProvider>(
+              builder: (context, app, _) {
+                if (app.isLoadingServices && allServices.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
-              _buildFilterChips(allServices),
+                if (filtered.isEmpty) {
+                  return _buildEmptyState(
+                    icon: Icons.search_off_outlined,
+                    title: app.error != null
+                        ? 'Erreur: ${app.error}'
+                        : 'Aucun service trouvé',
+                    onRetry: app.error != null
+                        ? () => context.read<AppProvider>().loadServices(force: true)
+                        : null,
+                  );
+                }
 
-              const SizedBox(height: 16),
-
-              Expanded(
-                child: Consumer<AppProvider>(
-                  builder: (context, app, _) {
-                    if (app.isLoadingServices && allServices.isEmpty) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-
-                    if (filtered.isEmpty) {
-                      return _buildEmptyState(
-                        icon: Icons.search_off_outlined,
-                        title: app.error != null
-                            ? 'Erreur: ${app.error}'
-                            : 'Aucun service trouvé',
-                        onRetry: app.error != null
-                            ? () => context.read<AppProvider>().loadServices()
-                            : null,
-                      );
-                    }
-
-                    return RefreshIndicator(
-                      onRefresh: () => app.loadServices(),
-                      child: ListView.builder(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: filtered.length,
-                        itemBuilder: (context, index) {
-                          final service = filtered[index];
-                          return _buildServiceListItem(context, service);
-                        },
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          );
-        },
+                return RefreshIndicator(
+                  onRefresh: () => app.loadServices(force: true),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    physics: const ClampingScrollPhysics(),
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      final service = filtered[index];
+                      return _buildServiceListItem(context, service);
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -118,8 +115,9 @@ class _ServicesScreenState extends State<ServicesScreen> {
   Widget _buildSearchBar() {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderLight),
         boxShadow: [AppTheme.cardShadow],
       ),
       child: TextField(
@@ -176,13 +174,13 @@ class _ServicesScreenState extends State<ServicesScreen> {
                 ),
                 selected: _selectedCategory == null,
                 onSelected: (val) => setState(() => _selectedCategory = null),
-                backgroundColor: AppTheme.surface,
+                backgroundColor: Colors.white,
                 checkmarkColor: AppTheme.primary,
-                selectedColor: AppTheme.primary.withValues(alpha: 0.1),
+                selectedColor: serviceTint(AppTheme.primary),
                 side: BorderSide(
                   color: _selectedCategory == null
                       ? AppTheme.primary
-                      : AppTheme.border,
+                      : AppTheme.borderLight,
                 ),
               ),
             );
@@ -204,11 +202,11 @@ class _ServicesScreenState extends State<ServicesScreen> {
               selected: isSelected,
               onSelected: (val) => setState(() =>
                   _selectedCategory = val ? cat : null),
-              backgroundColor: AppTheme.surface,
+              backgroundColor: Colors.white,
               checkmarkColor: color,
-              selectedColor: color.withValues(alpha: 0.1),
+              selectedColor: serviceTint(color),
               side: BorderSide(
-                color: isSelected ? color : AppTheme.border,
+                color: isSelected ? color : AppTheme.borderLight,
               ),
             ),
           );
@@ -224,89 +222,96 @@ class _ServicesScreenState extends State<ServicesScreen> {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      decoration: AppTheme.cardDecoration,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderLight),
+        boxShadow: [AppTheme.cardShadow],
+      ),
       child: Material(
         color: Colors.transparent,
         child: ListTile(
           contentPadding: const EdgeInsets.all(16),
-        leading: Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(14),
+          leading: Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: serviceTint(color),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: serviceBorder(color)),
+            ),
+            child: Icon(icon, color: color, size: 26),
           ),
-          child: Icon(icon, color: color, size: 28),
-        ),
-        title: Text(
-          service.title,
-          style: GoogleFonts.cairo(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: AppTheme.textPrimary,
+          title: Text(
+            service.title,
+            style: GoogleFonts.cairo(
+              fontSize: 15.5,
+              fontWeight: FontWeight.bold,
+              color: AppTheme.textPrimary,
+            ),
           ),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 6),
-            Text(
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 6),
+              Text(
+                category,
+                style: GoogleFonts.cairo(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 6),
+              if (service.description.isNotEmpty)
+                Text(
+                  service.description,
+                  style: GoogleFonts.cairo(
+                    fontSize: 13,
+                    color: AppTheme.textSecondary,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              if (service.delay != null && service.delay!.isNotEmpty)
+                const SizedBox(height: 6),
+              if (service.delay != null && service.delay!.isNotEmpty)
+                Row(
+                  children: [
+                    Icon(Icons.access_time, size: 13, color: AppTheme.textMuted),
+                    const SizedBox(width: 6),
+                    Text(
+                      service.delay!,
+                      style: GoogleFonts.cairo(
+                        fontSize: 12,
+                        color: AppTheme.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          trailing: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: serviceTint(color),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: serviceBorder(color)),
+            ),
+            child: Text(
               category,
               style: GoogleFonts.cairo(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
                 color: color,
               ),
             ),
-            const SizedBox(height: 6),
-            if (service.description.isNotEmpty)
-              Text(
-                service.description,
-                style: GoogleFonts.cairo(
-                  fontSize: 13,
-                  color: AppTheme.textSecondary,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            if (service.delay != null && service.delay!.isNotEmpty)
-              const SizedBox(height: 6),
-            if (service.delay != null && service.delay!.isNotEmpty)
-              Row(
-                children: [
-                  Icon(Icons.access_time, size: 14, color: AppTheme.textMuted),
-                  const SizedBox(width: 6),
-                  Text(
-                    service.delay!,
-                    style: GoogleFonts.cairo(
-                      fontSize: 12,
-                      color: AppTheme.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-          ],
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
           ),
-          child: Text(
-            category,
-            style: GoogleFonts.cairo(
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
+          onTap: () {},
         ),
-        onTap: () {},
       ),
-    ),
-  );
-}
+    );
+  }
 
   Color _getCategoryColor(String cat) {
     switch (cat) {
@@ -343,7 +348,7 @@ class _ServicesScreenState extends State<ServicesScreen> {
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: AppTheme.border,
+              color: AppTheme.borderLight,
               borderRadius: BorderRadius.circular(24),
             ),
             child: Icon(icon, size: 56, color: AppTheme.textMuted),

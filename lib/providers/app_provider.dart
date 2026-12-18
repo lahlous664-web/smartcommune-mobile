@@ -31,38 +31,32 @@ class AppProvider extends ChangeNotifier {
 
   String? get error => _error;
 
-  Future<void> loadServices() async {
-    debugPrint('[PROVIDER] loadServices() - START');
+  Future<void> loadServices({bool force = false}) async {
+    if (!force && (_isLoadingServices || _services.isNotEmpty)) return;
     _isLoadingServices = true;
     _error = null;
     notifyListeners();
 
     try {
       _services = await _api.getServices();
-      debugPrint('[PROVIDER] loadServices() - SUCCESS: ${_services.length} services loaded');
-    } catch (e, stack) {
-      debugPrint('[PROVIDER] loadServices() - ERROR: $e');
-      debugPrint('[PROVIDER] loadServices() - STACK: $stack');
+    } catch (e) {
       _error = e.toString();
     }
 
     _isLoadingServices = false;
     notifyListeners();
-    debugPrint('[PROVIDER] loadServices() - END: isLoading=$_isLoadingServices, services=${_services.length}, error=$_error');
   }
 
-  Future<void> loadActualites({int page = 1, int perPage = 15}) async {
-    debugPrint('[PROVIDER] loadActualites() - START (page=$page, perPage=$perPage)');
+  Future<void> loadActualites({int page = 1, int perPage = 15, bool force = false}) async {
+    if (!force && (_isLoadingActualites || _actualites.isNotEmpty)) return;
     _isLoadingActualites = true;
     _error = null;
     notifyListeners();
 
     try {
       final result = await _api.getActualites(page: page, perPage: perPage);
-      debugPrint('[PROVIDER] loadActualites() - API result: success=${result['success']}, message=${result['message']}, dataType=${result['data']?.runtimeType}');
       if (result['success'] == true) {
         final parsed = _api.parseActualites(result['data']);
-        debugPrint('[PROVIDER] loadActualites() - parsed ${parsed.length} actualités');
         if (page == 1) {
           _actualites = parsed;
         } else {
@@ -70,17 +64,13 @@ class AppProvider extends ChangeNotifier {
         }
       } else {
         _error = result['message'] ?? 'Erreur chargement actualités';
-        debugPrint('[PROVIDER] loadActualites() - API returned success=false: $_error');
       }
-    } catch (e, stack) {
-      debugPrint('[PROVIDER] loadActualites() - ERROR: $e');
-      debugPrint('[PROVIDER] loadActualites() - STACK: $stack');
+    } catch (e) {
       _error = e.toString();
     }
 
     _isLoadingActualites = false;
     notifyListeners();
-    debugPrint('[PROVIDER] loadActualites() - END: isLoading=$_isLoadingActualites, actualites=${_actualites.length}, error=$_error');
   }
 
   Future<void> loadReclamations() async {
